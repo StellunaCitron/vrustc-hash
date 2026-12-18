@@ -1,0 +1,24 @@
+[package]
+name = "vrustc-hash"
+version = "2.1.5"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+
+[lib]
+name = "rustc_hash"
+
+[features]
+default = ["std"]
+std = []
+nightly = []
+rand = ["dep:rand", "std"]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(verus_keep_ghost)'] }
+
+[package.metadata.verus]
+verify = true
+
+[dependencies]
+rand = { version = "0.9", optional = true }
+vstd = { version = "0.0.0-2026-12-13-1030", default-features = false }

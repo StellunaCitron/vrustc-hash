@@ -1,0 +1,8 @@
+name = "vrustc-hash"
+upstream_crate = "rustc-hash"
+upstream_version = "2.1.5"
+
+[stats]
+unplanned = []
+
+[tcb]
