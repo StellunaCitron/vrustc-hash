@@ -15,6 +15,15 @@
 //! ```
 
 #![no_std]
+#![cfg_attr(
+    not(verus_keep_ghost),
+    allow(
+        unused_features,
+        reason = "Verus constructor contracts erase without statement attributes"
+    )
+)]
+#![feature(proc_macro_hygiene)]
+#![cfg_attr(not(verus_keep_ghost), feature(stmt_expr_attributes))]
 #![cfg_attr(feature = "nightly", feature(const_default))]
 #![cfg_attr(feature = "nightly", feature(const_trait_impl))]
 #![cfg_attr(feature = "nightly", feature(derive_const))]
@@ -31,6 +40,8 @@ extern crate rand;
 mod random_state;
 
 mod seeded_state;
+
+use vstd::prelude::*;
 
 use core::default::Default;
 use core::hash::{BuildHasher, Hasher};
@@ -59,6 +70,7 @@ pub use seeded_state::{FxHashMapSeed, FxHashSetSeed};
 ///
 /// The current implementation is a fast polynomial hash with a single
 /// bit rotation as a finishing step designed by Orson Peters.
+#[verus_verify]
 #[derive(Clone)]
 #[cfg_attr(not(feature = "nightly"), derive(Default))]
 #[cfg_attr(feature = "nightly", derive_const(Default))]
@@ -80,13 +92,26 @@ const K: usize = 0xf1357aea2e62a9c5;
 #[cfg(target_pointer_width = "32")]
 const K: usize = 0x93d765dd;
 
+verus! {
+
+impl FxHasher {
+    pub closed spec fn state(&self) -> usize {
+        self.hash
+    }
+}
+
+} // verus!
+
+#[verus_verify]
 impl FxHasher {
     /// Creates a `fx` hasher with a given seed.
+    #[verus_spec(result => ensures result.state() == seed)]
     pub const fn with_seed(seed: usize) -> FxHasher {
         FxHasher { hash: seed }
     }
 
     /// Creates a default `fx` hasher.
+    #[verus_spec(result => ensures result.state() == 0)]
     pub const fn default() -> FxHasher {
         FxHasher { hash: 0 }
     }

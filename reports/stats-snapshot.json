@@ -5,15 +5,15 @@
       "budget": 126,
       "mainline_apis": 2,
       "proof_all": 0,
-      "proof_to_exec_ratio": 0.0,
-      "rust_mode": 382,
-      "spec_all": 0,
+      "proof_to_exec_ratio": 0.385,
+      "rust_mode": 389,
+      "spec_all": 5,
       "trusted": 0,
       "unplanned": 0,
-      "unverified": 126,
-      "verified_apis": 0,
-      "verified_exec": 0,
-      "verified_pct": 0.0
+      "unverified": 113,
+      "verified_apis": 2,
+      "verified_exec": 13,
+      "verified_pct": 10.32
     },
     "random_state.rs": {
       "budget": 20,
@@ -44,19 +44,19 @@
       "verified_pct": 0.0
     }
   },
-  "sha": null,
+  "sha": "6b576ae51c7c79b63cfa81a3a76dcb101e7cdf01",
   "totals": {
     "budget": 156,
     "mainline_apis": 4,
     "proof_all": 0,
-    "proof_to_exec_ratio": 0.0,
-    "rust_mode": 531,
-    "spec_all": 0,
+    "proof_to_exec_ratio": 0.385,
+    "rust_mode": 538,
+    "spec_all": 5,
     "trusted": 0,
     "unplanned": 0,
-    "unverified": 156,
-    "verified_apis": 0,
-    "verified_exec": 0,
-    "verified_pct": 0.0
+    "unverified": 143,
+    "verified_apis": 2,
+    "verified_exec": 13,
+    "verified_pct": 8.33
   }
 }

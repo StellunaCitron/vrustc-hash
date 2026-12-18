@@ -1,8 +1,14 @@
 {
   "errors": 0,
-  "modules": [],
-  "rlimit": 0,
-  "smt_run_ms": 0,
-  "verified": 0,
-  "wall_ms": 0
+  "modules": [
+    {
+      "module": "<root>",
+      "ms": 1,
+      "rlimit": 5067
+    }
+  ],
+  "rlimit": 5067,
+  "smt_run_ms": 1,
+  "verified": 4,
+  "wall_ms": 541
 }
