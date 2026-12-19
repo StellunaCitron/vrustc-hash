@@ -5,10 +5,15 @@
       "module": "<root>",
       "ms": 1,
       "rlimit": 5067
+    },
+    {
+      "module": "seeded_state",
+      "ms": 1,
+      "rlimit": 1162
     }
   ],
-  "rlimit": 5067,
-  "smt_run_ms": 1,
-  "verified": 4,
-  "wall_ms": 541
+  "rlimit": 6229,
+  "smt_run_ms": 3,
+  "verified": 5,
+  "wall_ms": 1002
 }

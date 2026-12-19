@@ -1,4 +1,5 @@
 use crate::FxHasher;
+use vstd::prelude::*;
 
 /// Type alias for a hashmap using the `fx` hash algorithm with [`FxSeededState`].
 #[cfg(feature = "std")]
@@ -18,6 +19,7 @@ pub type FxHashSetSeed<V> = std::collections::HashSet<V, FxSeededState>;
 /// map.insert(15, 610);
 /// assert_eq!(map[&15], 610);
 /// ```
+#[verus_verify]
 #[derive(Clone)]
 pub struct FxSeededState {
     seed: usize,
