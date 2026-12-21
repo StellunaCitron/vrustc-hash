@@ -25,16 +25,30 @@ pub struct FxSeededState {
     seed: usize,
 }
 
+verus! {
+
+impl FxSeededState {
+    pub closed spec fn seed_value(&self) -> usize {
+        self.seed
+    }
+}
+
+} // verus!
+
+#[verus_verify]
 impl FxSeededState {
     /// Constructs a new `FxSeededState` that is initialized with a `seed`.
+    #[verus_spec(result => ensures result.seed_value() == seed)]
     pub const fn with_seed(seed: usize) -> FxSeededState {
         Self { seed }
     }
 }
 
+#[verus_verify]
 impl core::hash::BuildHasher for FxSeededState {
     type Hasher = FxHasher;
 
+    #[verus_spec(result => ensures result.state() == self.seed_value())]
     fn build_hasher(&self) -> Self::Hasher {
         FxHasher::with_seed(self.seed)
     }

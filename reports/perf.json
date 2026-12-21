@@ -9,11 +9,11 @@
     {
       "module": "seeded_state",
       "ms": 1,
-      "rlimit": 1162
+      "rlimit": 2924
     }
   ],
-  "rlimit": 6229,
+  "rlimit": 7991,
   "smt_run_ms": 3,
-  "verified": 5,
-  "wall_ms": 1002
+  "verified": 7,
+  "wall_ms": 909
 }
