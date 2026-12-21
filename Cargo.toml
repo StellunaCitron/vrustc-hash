@@ -21,4 +21,8 @@ verify = true
 
 [dependencies]
 rand = { version = "0.9", optional = true }
-vstd = { version = "0.0.0-2026-12-13-1030", default-features = false }
+
+[dependencies.vstd]
+git = "https://github.com/verus-lang/verus.git"
+rev = "c2ee7483d80a0141c54b29955b53c1b4f8774bf6"
+default-features = false
