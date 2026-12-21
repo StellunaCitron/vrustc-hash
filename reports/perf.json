@@ -3,12 +3,17 @@
   "modules": [
     {
       "module": "<root>",
-      "ms": 1,
-      "rlimit": 5067
+      "ms": 3,
+      "rlimit": 5383
+    },
+    {
+      "module": "seeded_state",
+      "ms": 2,
+      "rlimit": 2924
     }
   ],
-  "rlimit": 5067,
-  "smt_run_ms": 1,
-  "verified": 4,
-  "wall_ms": 541
+  "rlimit": 8307,
+  "smt_run_ms": 5,
+  "verified": 10,
+  "wall_ms": 987
 }

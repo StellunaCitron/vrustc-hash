@@ -340,13 +340,16 @@ fn hash_bytes(bytes: &[u8]) -> u64 {
 /// use rustc_hash::FxBuildHasher;
 /// assert_ne!(FxBuildHasher.hash_one(1), FxBuildHasher.hash_one(2));
 /// ```
+#[verus_verify]
 #[derive(Copy, Clone)]
 #[cfg_attr(not(feature = "nightly"), derive(Default))]
 #[cfg_attr(feature = "nightly", derive_const(Default))]
 pub struct FxBuildHasher;
 
+#[verus_verify]
 impl BuildHasher for FxBuildHasher {
     type Hasher = FxHasher;
+    #[verus_spec(result => ensures result.state() == 0)]
     fn build_hasher(&self) -> FxHasher {
         FxHasher::default()
     }
