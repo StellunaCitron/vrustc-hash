@@ -126,6 +126,7 @@ impl FxHasher {
 #[verus_verify]
 impl FxHasher {
     #[inline]
+    #[verus_spec(ensures final(self).state() == (((old(self).state() + i) % (usize::MAX + 1)) * K) % (usize::MAX + 1))]
     fn add_to_hash(&mut self, i: usize) {
         self.hash = self.hash.wrapping_add(i).wrapping_mul(K);
     }
