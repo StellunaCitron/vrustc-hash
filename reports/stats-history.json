@@ -34,5 +34,95 @@
       "verified_exec": 13,
       "verified_pct": 8.33
     }
+  },
+  {
+    "date": "2026-12-19",
+    "sha": "34ac5395e8f787fd00e4fbe7fc1306a7dbf9645f",
+    "totals": {
+      "budget": 156,
+      "mainline_apis": 4,
+      "proof_all": 0,
+      "proof_to_exec_ratio": 0.278,
+      "rust_mode": 535,
+      "spec_all": 5,
+      "trusted": 0,
+      "unplanned": 0,
+      "unverified": 138,
+      "verified_apis": 2,
+      "verified_exec": 18,
+      "verified_pct": 11.54
+    }
+  },
+  {
+    "date": "2026-12-21",
+    "sha": "8e5ecf0370014f2d6e66f0f85c2069a404ce8e48",
+    "totals": {
+      "budget": 156,
+      "mainline_apis": 4,
+      "proof_all": 0,
+      "proof_to_exec_ratio": 0.435,
+      "rust_mode": 538,
+      "spec_all": 10,
+      "trusted": 0,
+      "unplanned": 0,
+      "unverified": 133,
+      "verified_apis": 3,
+      "verified_exec": 23,
+      "verified_pct": 14.74
+    }
+  },
+  {
+    "date": "2026-12-21",
+    "sha": "df2d386a018e698d6c06c1a12d3ca58d96a1ee51",
+    "totals": {
+      "budget": 156,
+      "mainline_apis": 4,
+      "proof_all": 0,
+      "proof_to_exec_ratio": 0.355,
+      "rust_mode": 532,
+      "spec_all": 11,
+      "trusted": 0,
+      "unplanned": 0,
+      "unverified": 125,
+      "verified_apis": 3,
+      "verified_exec": 31,
+      "verified_pct": 19.87
+    }
+  },
+  {
+    "date": "2026-12-22",
+    "sha": "106343b98dcf17204ab2fe3fe3b3653342ce7b81",
+    "totals": {
+      "budget": 156,
+      "mainline_apis": 4,
+      "proof_all": 7,
+      "proof_to_exec_ratio": 0.132,
+      "rust_mode": 414,
+      "spec_all": 11,
+      "trusted": 0,
+      "unplanned": 0,
+      "unverified": 20,
+      "verified_apis": 3,
+      "verified_exec": 136,
+      "verified_pct": 87.18
+    }
+  },
+  {
+    "date": "2026-12-22",
+    "sha": "97a8d52fa11dbd981073ae8322721fe799749b9a",
+    "totals": {
+      "budget": 156,
+      "mainline_apis": 4,
+      "proof_all": 7,
+      "proof_to_exec_ratio": 0.14,
+      "rust_mode": 414,
+      "spec_all": 12,
+      "trusted": 0,
+      "unplanned": 0,
+      "unverified": 20,
+      "verified_apis": 3,
+      "verified_exec": 136,
+      "verified_pct": 87.18
+    }
   }
 ]

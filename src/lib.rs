@@ -87,10 +87,16 @@ pub struct FxHasher {
 // constant that was found to be good for a MCG in:
 //     "Computationally Easy, Spectrally Good Multipliers for Congruential
 //     Pseudorandom Number Generators" by Guy Steele and Sebastiano Vigna.
+verus! {
+
+global size_of usize == 8;
+
 #[cfg(target_pointer_width = "64")]
 const K: usize = 0xf1357aea2e62a9c5;
 #[cfg(target_pointer_width = "32")]
 const K: usize = 0x93d765dd;
+
+}
 
 verus! {
 
@@ -117,13 +123,16 @@ impl FxHasher {
     }
 }
 
+#[verus_verify]
 impl FxHasher {
     #[inline]
+    #[verus_spec(ensures final(self).state() == (((old(self).state() + i) % (usize::MAX + 1)) * K) % (usize::MAX + 1))]
     fn add_to_hash(&mut self, i: usize) {
         self.hash = self.hash.wrapping_add(i).wrapping_mul(K);
     }
 }
 
+#[verus_verify]
 impl Hasher for FxHasher {
     #[inline]
     fn write(&mut self, bytes: &[u8]) {
@@ -215,6 +224,8 @@ impl Hasher for FxHasher {
     }
 }
 
+verus! {
+
 // Nothing special, digits of pi.
 const SEED1: u64 = 0x243f6a8885a308d3;
 const SEED2: u64 = 0x13198a2e03707344;
@@ -238,6 +249,9 @@ const FAST_WIDE_MUL: bool = cfg!(any(
     all(target_family = "wasm", target_feature = "wide-arithmetic"),
 ));
 
+}
+
+#[verus_verify]
 #[inline]
 fn multiply_mix(x: u64, y: u64) -> u64 {
     if FAST_WIDE_MUL {
@@ -287,6 +301,7 @@ fn multiply_mix(x: u64, y: u64) -> u64 {
 ///
 /// We don't bother avalanching here as we'll feed this hash into a
 /// multiplication after which we take the high bits, which avalanches for us.
+#[verus_verify]
 #[inline]
 fn hash_bytes(bytes: &[u8]) -> u64 {
     let len = bytes.len();
@@ -296,11 +311,35 @@ fn hash_bytes(bytes: &[u8]) -> u64 {
     if len <= 16 {
         // XOR the input into s0, s1.
         if len >= 8 {
-            s0 ^= u64::from_le_bytes(bytes[0..8].try_into().unwrap());
-            s1 ^= u64::from_le_bytes(bytes[len - 8..].try_into().unwrap());
+            // Origin Rust: upstream `u64::from_le_bytes(bytes[0..8].try_into().unwrap())`
+            let x0 = u64::from_le_bytes([
+                bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+            ]);
+            // Origin Rust: upstream `u64::from_le_bytes(bytes[len - 8..].try_into().unwrap())`
+            let x1 = u64::from_le_bytes([
+                bytes[len - 8],
+                bytes[len - 7],
+                bytes[len - 6],
+                bytes[len - 5],
+                bytes[len - 4],
+                bytes[len - 3],
+                bytes[len - 2],
+                bytes[len - 1],
+            ]);
+            s0 ^= x0;
+            s1 ^= x1;
         } else if len >= 4 {
-            s0 ^= u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as u64;
-            s1 ^= u32::from_le_bytes(bytes[len - 4..].try_into().unwrap()) as u64;
+            // Origin Rust: upstream `u32::from_le_bytes(bytes[0..4].try_into().unwrap())`
+            let x0 = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as u64;
+            // Origin Rust: upstream `u32::from_le_bytes(bytes[len - 4..].try_into().unwrap())`
+            let x1 = u32::from_le_bytes([
+                bytes[len - 4],
+                bytes[len - 3],
+                bytes[len - 2],
+                bytes[len - 1],
+            ]) as u64;
+            s0 ^= x0;
+            s1 ^= x1;
         } else if len > 0 {
             let lo = bytes[0];
             let mid = bytes[len / 2];
@@ -310,9 +349,39 @@ fn hash_bytes(bytes: &[u8]) -> u64 {
         }
     } else {
         // Handle bulk (can partially overlap with suffix).
-        for chunk in bytes[..len - 1].chunks_exact(16) {
-            let x = u64::from_le_bytes((&chunk[..8]).try_into().unwrap());
-            let y = u64::from_le_bytes((&chunk[8..]).try_into().unwrap());
+        // Origin Rust: upstream `for chunk in bytes[..len - 1].chunks_exact(16)`
+        let bulk_end = len - 1;
+        let mut off: usize = 0;
+        #[verus_spec(invariant
+            bulk_end == len - 1,
+            bulk_end < bytes.len(),
+            off <= bulk_end,
+            off % 16 == 0,
+            decreases bulk_end - off,
+        )]
+        while bulk_end - off >= 16 {
+            // Origin Rust: upstream `u64::from_le_bytes((&chunk[..8]).try_into().unwrap())`
+            let x = u64::from_le_bytes([
+                bytes[off],
+                bytes[off + 1],
+                bytes[off + 2],
+                bytes[off + 3],
+                bytes[off + 4],
+                bytes[off + 5],
+                bytes[off + 6],
+                bytes[off + 7],
+            ]);
+            // Origin Rust: upstream `u64::from_le_bytes((&chunk[8..]).try_into().unwrap())`
+            let y = u64::from_le_bytes([
+                bytes[off + 8],
+                bytes[off + 9],
+                bytes[off + 10],
+                bytes[off + 11],
+                bytes[off + 12],
+                bytes[off + 13],
+                bytes[off + 14],
+                bytes[off + 15],
+            ]);
 
             // Replace s1 with a mix of s0, x, and y, and s0 with s1.
             // This ensures the compiler can unroll this loop into two
@@ -323,11 +392,33 @@ fn hash_bytes(bytes: &[u8]) -> u64 {
             let t = multiply_mix(s0 ^ x, PREVENT_TRIVIAL_ZERO_COLLAPSE ^ y);
             s0 = s1;
             s1 = t;
+            off = off + 16;
         }
 
-        let suffix = &bytes[len - 16..];
-        s0 ^= u64::from_le_bytes(suffix[0..8].try_into().unwrap());
-        s1 ^= u64::from_le_bytes(suffix[8..16].try_into().unwrap());
+        // Origin Rust: upstream `let suffix = &bytes[len - 16..];` with
+        // `suffix[0..8].try_into().unwrap()` and `suffix[8..16].try_into().unwrap()`
+        let x0 = u64::from_le_bytes([
+            bytes[len - 16],
+            bytes[len - 15],
+            bytes[len - 14],
+            bytes[len - 13],
+            bytes[len - 12],
+            bytes[len - 11],
+            bytes[len - 10],
+            bytes[len - 9],
+        ]);
+        let x1 = u64::from_le_bytes([
+            bytes[len - 8],
+            bytes[len - 7],
+            bytes[len - 6],
+            bytes[len - 5],
+            bytes[len - 4],
+            bytes[len - 3],
+            bytes[len - 2],
+            bytes[len - 1],
+        ]);
+        s0 ^= x0;
+        s1 ^= x1;
     }
 
     multiply_mix(s0, s1) ^ (len as u64)
@@ -340,13 +431,16 @@ fn hash_bytes(bytes: &[u8]) -> u64 {
 /// use rustc_hash::FxBuildHasher;
 /// assert_ne!(FxBuildHasher.hash_one(1), FxBuildHasher.hash_one(2));
 /// ```
+#[verus_verify]
 #[derive(Copy, Clone)]
 #[cfg_attr(not(feature = "nightly"), derive(Default))]
 #[cfg_attr(feature = "nightly", derive_const(Default))]
 pub struct FxBuildHasher;
 
+#[verus_verify]
 impl BuildHasher for FxBuildHasher {
     type Hasher = FxHasher;
+    #[verus_spec(result => ensures result.state() == 0)]
     fn build_hasher(&self) -> FxHasher {
         FxHasher::default()
     }
@@ -354,6 +448,7 @@ impl BuildHasher for FxBuildHasher {
 
 #[cfg(test)]
 mod tests {
+
     #[cfg(not(any(target_pointer_width = "64", target_pointer_width = "32")))]
     compile_error!("The test suite only supports 64 bit and 32 bit usize");
 
