@@ -193,6 +193,7 @@ impl Hasher for FxHasher {
     }
 
     #[inline]
+    #[verus_spec(ensures final(self).state() == fx_add_u128(old(self).state(), i))]
     fn write_u128(&mut self, i: u128) {
         self.add_to_hash(i as usize);
         #[cfg(target_pointer_width = "32")]
@@ -291,6 +292,31 @@ pub open spec fn fx_add_u64(state: usize, i: u64) -> usize {
         fx_add_to_hash(fx_add_to_hash(state, i as usize), (i >> 32) as usize)
     } else {
         fx_add_to_hash(state, i as usize)
+    }
+}
+
+}
+
+verus! {
+
+/// Spec model of add_u128: two adds on 64-bit, four adds on 32-bit.
+pub open spec fn fx_add_u128(state: usize, i: u128) -> usize {
+    if usize::MAX == 0xffffffffusize {
+        fx_add_to_hash(
+            fx_add_to_hash(
+                fx_add_to_hash(
+                    fx_add_to_hash(state, i as usize),
+                    (i >> 32) as usize,
+                ),
+                (i >> 64) as usize,
+            ),
+            (i >> 96) as usize,
+        )
+    } else {
+        fx_add_to_hash(
+            fx_add_to_hash(state, i as usize),
+            (i >> 64) as usize,
+        )
     }
 }
 
