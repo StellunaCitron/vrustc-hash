@@ -161,6 +161,7 @@ pub open spec fn fx_add_to_hash(state: usize, i: usize) -> usize {
 #[verus_verify]
 impl Hasher for FxHasher {
     #[inline]
+    #[verus_spec(ensures final(self).state() == fx_add_u64(old(self).state(), hash_bytes_spec(bytes@)))]
     fn write(&mut self, bytes: &[u8]) {
         // Compress the byte string to a single u64 and add to our hash.
         self.write_u64(hash_bytes(bytes));
