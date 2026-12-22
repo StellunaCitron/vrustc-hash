@@ -322,7 +322,41 @@ pub open spec fn fx_add_u128(state: usize, i: u128) -> usize {
 
 }
 
+verus! {
+
+/// Spec model of `multiply_mix`: the wide (u64 x u64 -> u128) path XORs the low
+/// and high 64-bit halves of the full product; the narrow path splits both
+/// operands into 32-bit halves, multiplies low-by-high in both directions and
+/// XORs the second product rotated right by 32 bits into the first.
+pub open spec fn multiply_mix_spec(x: u64, y: u64) -> u64 {
+    if cfg!(any(
+        all(
+            target_pointer_width = "64",
+            not(any(target_arch = "sparc64", target_arch = "wasm64")),
+        ),
+        target_arch = "aarch64",
+        target_arch = "x86_64",
+        all(target_family = "wasm", target_feature = "wide-arithmetic"),
+    )) {
+        let full: u128 = (x as u128).wrapping_mul(y as u128);
+        let lo: u64 = full as u64;
+        let hi: u64 = (full >> 64) as u64;
+        lo ^ hi
+    } else {
+        let lx: u32 = x as u32;
+        let ly: u32 = y as u32;
+        let hx: u32 = (x >> 32) as u32;
+        let hy: u32 = (y >> 32) as u32;
+        let afull: u64 = (lx as u64).wrapping_mul(hy as u64);
+        let bfull: u64 = (hx as u64).wrapping_mul(ly as u64);
+        afull ^ ((bfull >> 32) | (bfull << 32))
+    }
+}
+
+}
+
 #[verus_verify]
+#[verus_spec(result => ensures result == multiply_mix_spec(x, y))]
 #[inline]
 fn multiply_mix(x: u64, y: u64) -> u64 {
     if FAST_WIDE_MUL {
