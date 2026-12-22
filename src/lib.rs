@@ -30,7 +30,6 @@
 #![cfg_attr(feature = "nightly", feature(hasher_prefixfree_extras))]
 #![allow(rustc::default_hash_types)]
 
-
 #[cfg(feature = "std")]
 extern crate std;
 
@@ -132,6 +131,7 @@ impl FxHasher {
     }
 }
 
+#[verus_verify]
 impl Hasher for FxHasher {
     #[inline]
     fn write(&mut self, bytes: &[u8]) {
@@ -312,24 +312,30 @@ fn hash_bytes(bytes: &[u8]) -> u64 {
         if len >= 8 {
             // Origin Rust: upstream `u64::from_le_bytes(bytes[0..8].try_into().unwrap())`
             let x0 = u64::from_le_bytes([
-                bytes[0], bytes[1], bytes[2], bytes[3],
-                bytes[4], bytes[5], bytes[6], bytes[7],
+                bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
             ]);
             // Origin Rust: upstream `u64::from_le_bytes(bytes[len - 8..].try_into().unwrap())`
             let x1 = u64::from_le_bytes([
-                bytes[len - 8], bytes[len - 7], bytes[len - 6], bytes[len - 5],
-                bytes[len - 4], bytes[len - 3], bytes[len - 2], bytes[len - 1],
+                bytes[len - 8],
+                bytes[len - 7],
+                bytes[len - 6],
+                bytes[len - 5],
+                bytes[len - 4],
+                bytes[len - 3],
+                bytes[len - 2],
+                bytes[len - 1],
             ]);
             s0 ^= x0;
             s1 ^= x1;
         } else if len >= 4 {
             // Origin Rust: upstream `u32::from_le_bytes(bytes[0..4].try_into().unwrap())`
-            let x0 = u32::from_le_bytes([
-                bytes[0], bytes[1], bytes[2], bytes[3],
-            ]) as u64;
+            let x0 = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as u64;
             // Origin Rust: upstream `u32::from_le_bytes(bytes[len - 4..].try_into().unwrap())`
             let x1 = u32::from_le_bytes([
-                bytes[len - 4], bytes[len - 3], bytes[len - 2], bytes[len - 1],
+                bytes[len - 4],
+                bytes[len - 3],
+                bytes[len - 2],
+                bytes[len - 1],
             ]) as u64;
             s0 ^= x0;
             s1 ^= x1;
@@ -355,13 +361,25 @@ fn hash_bytes(bytes: &[u8]) -> u64 {
         while bulk_end - off >= 16 {
             // Origin Rust: upstream `u64::from_le_bytes((&chunk[..8]).try_into().unwrap())`
             let x = u64::from_le_bytes([
-                bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3],
-                bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7],
+                bytes[off],
+                bytes[off + 1],
+                bytes[off + 2],
+                bytes[off + 3],
+                bytes[off + 4],
+                bytes[off + 5],
+                bytes[off + 6],
+                bytes[off + 7],
             ]);
             // Origin Rust: upstream `u64::from_le_bytes((&chunk[8..]).try_into().unwrap())`
             let y = u64::from_le_bytes([
-                bytes[off + 8], bytes[off + 9], bytes[off + 10], bytes[off + 11],
-                bytes[off + 12], bytes[off + 13], bytes[off + 14], bytes[off + 15],
+                bytes[off + 8],
+                bytes[off + 9],
+                bytes[off + 10],
+                bytes[off + 11],
+                bytes[off + 12],
+                bytes[off + 13],
+                bytes[off + 14],
+                bytes[off + 15],
             ]);
 
             // Replace s1 with a mix of s0, x, and y, and s0 with s1.
@@ -379,12 +397,24 @@ fn hash_bytes(bytes: &[u8]) -> u64 {
         // Origin Rust: upstream `let suffix = &bytes[len - 16..];` with
         // `suffix[0..8].try_into().unwrap()` and `suffix[8..16].try_into().unwrap()`
         let x0 = u64::from_le_bytes([
-            bytes[len - 16], bytes[len - 15], bytes[len - 14], bytes[len - 13],
-            bytes[len - 12], bytes[len - 11], bytes[len - 10], bytes[len - 9],
+            bytes[len - 16],
+            bytes[len - 15],
+            bytes[len - 14],
+            bytes[len - 13],
+            bytes[len - 12],
+            bytes[len - 11],
+            bytes[len - 10],
+            bytes[len - 9],
         ]);
         let x1 = u64::from_le_bytes([
-            bytes[len - 8], bytes[len - 7], bytes[len - 6], bytes[len - 5],
-            bytes[len - 4], bytes[len - 3], bytes[len - 2], bytes[len - 1],
+            bytes[len - 8],
+            bytes[len - 7],
+            bytes[len - 6],
+            bytes[len - 5],
+            bytes[len - 4],
+            bytes[len - 3],
+            bytes[len - 2],
+            bytes[len - 1],
         ]);
         s0 ^= x0;
         s1 ^= x1;
