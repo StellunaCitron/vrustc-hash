@@ -395,6 +395,102 @@ fn multiply_mix(x: u64, y: u64) -> u64 {
     }
 }
 
+verus! {
+
+/// Little-endian u64 read from `bytes[off .. off + 8]`.
+pub open spec fn le_u64(bytes: Seq<u8>, off: int) -> u64 {
+    vstd::bytes::spec_u64_from_le_bytes(bytes.subrange(off, off + 8))
+}
+
+/// Little-endian u32 read from `bytes[off .. off + 4]`.
+pub open spec fn le_u32(bytes: Seq<u8>, off: int) -> u32 {
+    vstd::bytes::spec_u32_from_le_bytes(bytes.subrange(off, off + 4))
+}
+
+/// Spec model of the bulk loop of `hash_bytes`: each iteration consumes a
+/// 16-byte block starting at `off`, while `len - 1 - off >= 16`.
+pub open spec fn hash_bytes_loop(bytes: Seq<u8>, off: int, s0: u64, s1: u64) -> (u64, u64)
+    decreases bytes.len() - off
+{
+    if bytes.len() - 1 - off >= 16 {
+        let t = multiply_mix_spec(
+            s0 ^ le_u64(bytes, off),
+            0xa4093822299f31d0u64 ^ le_u64(bytes, off + 8),
+        );
+        hash_bytes_loop(bytes, off + 16, s1, t)
+    } else {
+        (s0, s1)
+    }
+}
+
+/// Folded middle/last byte contribution used by the `len < 4` branch.
+pub open spec fn hash_bytes_tiny(bytes: Seq<u8>) -> u64 {
+    let len: int = bytes.len() as int;
+    let hi: u8 = bytes[len - 1];
+    let mid: u8 = bytes[len / 2];
+    let hi64: u64 = hi as u64;
+    let mid64: u64 = mid as u64;
+    (hi64 << 8) | mid64
+}
+
+/// One iteration of the bulk loop of `hash_bytes`:
+/// unfolding the loop model at `off` yields the model at `off + 16`.
+pub proof fn lemma_hash_bytes_loop_step(
+    bytes: Seq<u8>,
+    off: int,
+    s0: u64,
+    s1: u64,
+    x: u64,
+    y: u64,
+)
+    requires
+        bytes.len() - 1 - off >= 16,
+        x == le_u64(bytes, off),
+        y == le_u64(bytes, off + 8),
+    ensures
+        hash_bytes_loop(bytes, off, s0, s1) == hash_bytes_loop(
+            bytes,
+            off + 16,
+            s1,
+            multiply_mix_spec(s0 ^ x, 0xa4093822299f31d0u64 ^ y),
+        ),
+{
+    assert(hash_bytes_loop(bytes, off, s0, s1) == hash_bytes_loop(
+        bytes,
+        off + 16,
+        s1,
+        multiply_mix_spec(s0 ^ x, 0xa4093822299f31d0u64 ^ y),
+    ));
+}
+
+/// Spec model of `hash_bytes`, mirroring every branch of the implementation.
+pub open spec fn hash_bytes_spec(bytes: Seq<u8>) -> u64 {
+    let len = bytes.len() as int;
+    if len <= 16 {
+        if len >= 8 {
+            let x0 = le_u64(bytes, 0);
+            let x1 = le_u64(bytes, len - 8);
+            multiply_mix_spec(0x243f6a8885a308d3u64 ^ x0, 0x13198a2e03707344u64 ^ x1) ^ (len as u64)
+        } else if len >= 4 {
+            let x0 = le_u32(bytes, 0) as u64;
+            let x1 = le_u32(bytes, len - 4) as u64;
+            multiply_mix_spec(0x243f6a8885a308d3u64 ^ x0, 0x13198a2e03707344u64 ^ x1) ^ (len as u64)
+        } else if len > 0 {
+            multiply_mix_spec(0x243f6a8885a308d3u64 ^ (bytes[0] as u64), 0x13198a2e03707344u64 ^ hash_bytes_tiny(bytes))
+                ^ (len as u64)
+        } else {
+            multiply_mix_spec(0x243f6a8885a308d3u64, 0x13198a2e03707344u64) ^ (len as u64)
+        }
+    } else {
+        let r = hash_bytes_loop(bytes, 0, 0x243f6a8885a308d3u64, 0x13198a2e03707344u64);
+        let x0 = le_u64(bytes, len - 16);
+        let x1 = le_u64(bytes, len - 8);
+        multiply_mix_spec(r.0 ^ x0, r.1 ^ x1) ^ (len as u64)
+    }
+}
+
+}
+
 /// A wyhash-inspired non-collision-resistant hash for strings/slices designed
 /// by Orson Peters, with a focus on small strings and small codesize.
 ///
@@ -407,6 +503,7 @@ fn multiply_mix(x: u64, y: u64) -> u64 {
 /// We don't bother avalanching here as we'll feed this hash into a
 /// multiplication after which we take the high bits, which avalanches for us.
 #[verus_verify]
+#[verus_spec(result => ensures result == hash_bytes_spec(bytes@))]
 #[inline]
 fn hash_bytes(bytes: &[u8]) -> u64 {
     let len = bytes.len();
@@ -433,6 +530,22 @@ fn hash_bytes(bytes: &[u8]) -> u64 {
             ]);
             s0 ^= x0;
             s1 ^= x1;
+
+            proof! {
+                assert(bytes@.subrange(0, 8) =~= seq![
+                    bytes@[0], bytes@[1], bytes@[2], bytes@[3],
+                    bytes@[4], bytes@[5], bytes@[6], bytes@[7],
+                ]);
+                assert(bytes@.subrange(len as int - 8, len as int) =~= seq![
+                    bytes@[len as int - 8], bytes@[len as int - 7],
+                    bytes@[len as int - 6], bytes@[len as int - 5],
+                    bytes@[len as int - 4], bytes@[len as int - 3],
+                    bytes@[len as int - 2], bytes@[len as int - 1],
+                ]);
+                assert(x0 == le_u64(bytes@, 0));
+                assert(x1 == le_u64(bytes@, len as int - 8));
+                assert(multiply_mix_spec(s0, s1) ^ (len as u64) == hash_bytes_spec(bytes@));
+            }
         } else if len >= 4 {
             // Origin Rust: upstream `u32::from_le_bytes(bytes[0..4].try_into().unwrap())`
             let x0 = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as u64;
@@ -445,12 +558,36 @@ fn hash_bytes(bytes: &[u8]) -> u64 {
             ]) as u64;
             s0 ^= x0;
             s1 ^= x1;
+
+            proof! {
+                assert(bytes@.subrange(0, 4) =~= seq![
+                    bytes@[0], bytes@[1], bytes@[2], bytes@[3],
+                ]);
+                assert(bytes@.subrange(len as int - 4, len as int) =~= seq![
+                    bytes@[len as int - 4], bytes@[len as int - 3],
+                    bytes@[len as int - 2], bytes@[len as int - 1],
+                ]);
+                assert(x0 == le_u32(bytes@, 0) as u64);
+                assert(x1 == le_u32(bytes@, len as int - 4) as u64);
+                assert(multiply_mix_spec(s0, s1) ^ (len as u64) == hash_bytes_spec(bytes@));
+            }
         } else if len > 0 {
             let lo = bytes[0];
             let mid = bytes[len / 2];
             let hi = bytes[len - 1];
             s0 ^= lo as u64;
             s1 ^= ((hi as u64) << 8) | mid as u64;
+
+            proof! {
+                assert(lo == bytes@[0]);
+                assert(mid == bytes@[len as int / 2]);
+                assert(hi == bytes@[len as int - 1]);
+                assert(hash_bytes_tiny(bytes@) == ((hi as u64) << 8) | (mid as u64));
+                assert(multiply_mix_spec(s0, s1) ^ (len as u64) == hash_bytes_spec(bytes@));
+            }
+        }
+        proof! {
+            assert(multiply_mix_spec(s0, s1) ^ (len as u64) == hash_bytes_spec(bytes@));
         }
     } else {
         // Handle bulk (can partially overlap with suffix).
@@ -462,6 +599,7 @@ fn hash_bytes(bytes: &[u8]) -> u64 {
             bulk_end < bytes.len(),
             off <= bulk_end,
             off % 16 == 0,
+            hash_bytes_loop(bytes@, 0, SEED1, SEED2) == hash_bytes_loop(bytes@, off as int, s0, s1),
             decreases bulk_end - off,
         )]
         while bulk_end - off >= 16 {
@@ -488,6 +626,22 @@ fn hash_bytes(bytes: &[u8]) -> u64 {
                 bytes[off + 15],
             ]);
 
+            proof! {
+                assert(bytes@.subrange(off as int, off as int + 8) =~= seq![
+                    bytes@[off as int], bytes@[off as int + 1], bytes@[off as int + 2],
+                    bytes@[off as int + 3], bytes@[off as int + 4], bytes@[off as int + 5],
+                    bytes@[off as int + 6], bytes@[off as int + 7],
+                ]);
+                assert(bytes@.subrange(off as int + 8, off as int + 16) =~= seq![
+                    bytes@[off as int + 8], bytes@[off as int + 9], bytes@[off as int + 10],
+                    bytes@[off as int + 11], bytes@[off as int + 12], bytes@[off as int + 13],
+                    bytes@[off as int + 14], bytes@[off as int + 15],
+                ]);
+                assert(x == le_u64(bytes@, off as int));
+                assert(y == le_u64(bytes@, off as int + 8));
+                lemma_hash_bytes_loop_step(bytes@, off as int, s0, s1, x, y);
+            }
+
             // Replace s1 with a mix of s0, x, and y, and s0 with s1.
             // This ensures the compiler can unroll this loop into two
             // independent streams, one operating on s0, the other on s1.
@@ -498,6 +652,17 @@ fn hash_bytes(bytes: &[u8]) -> u64 {
             s0 = s1;
             s1 = t;
             off = off + 16;
+        }
+
+        proof! {
+            assert(bytes@.len() == len as int);
+            assert(bulk_end == len - 1);
+            assert(bulk_end - off < 16);
+            assert(bytes@.len() - 1 - (off as int) < 16);
+            assert(SEED1 == 0x243f6a8885a308d3u64);
+            assert(SEED2 == 0x13198a2e03707344u64);
+            assert(hash_bytes_loop(bytes@, off as int, s0, s1) == (s0, s1));
+            assert(hash_bytes_loop(bytes@, 0, 0x243f6a8885a308d3u64, 0x13198a2e03707344u64) == (s0, s1));
         }
 
         // Origin Rust: upstream `let suffix = &bytes[len - 16..];` with
@@ -524,6 +689,24 @@ fn hash_bytes(bytes: &[u8]) -> u64 {
         ]);
         s0 ^= x0;
         s1 ^= x1;
+
+        proof! {
+            assert(bytes@.subrange(len as int - 16, len as int - 8) =~= seq![
+                bytes@[len as int - 16], bytes@[len as int - 15],
+                bytes@[len as int - 14], bytes@[len as int - 13],
+                bytes@[len as int - 12], bytes@[len as int - 11],
+                bytes@[len as int - 10], bytes@[len as int - 9],
+            ]);
+            assert(bytes@.subrange(len as int - 8, len as int) =~= seq![
+                bytes@[len as int - 8], bytes@[len as int - 7],
+                bytes@[len as int - 6], bytes@[len as int - 5],
+                bytes@[len as int - 4], bytes@[len as int - 3],
+                bytes@[len as int - 2], bytes@[len as int - 1],
+            ]);
+            assert(x0 == le_u64(bytes@, len as int - 16));
+            assert(x1 == le_u64(bytes@, len as int - 8));
+            assert(multiply_mix_spec(s0, s1) ^ (len as u64) == hash_bytes_spec(bytes@));
+        }
     }
 
     multiply_mix(s0, s1) ^ (len as u64)
