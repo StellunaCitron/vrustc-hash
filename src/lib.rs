@@ -132,6 +132,22 @@ impl FxHasher {
     }
 }
 
+verus! {
+
+/// Spec model of the 64-bit output of `finish`: `usize::rotate_left(26)` converted to `u64`.
+#[cfg(target_pointer_width = "64")]
+pub open spec fn output_rot(x: usize) -> u64 {
+    (((x as u64) << 26) | ((x as u64) >> 38))
+}
+
+/// Spec model of the 32-bit output of `finish`: `(usize::rotate_left(15) ^ x)` converted to `u64`.
+#[cfg(target_pointer_width = "32")]
+pub open spec fn output_rot(x: usize) -> u64 {
+    ((((x as u32) << 15) | ((x as u32) >> 17)) ^ (x as u32)) as u64
+}
+
+}
+
 #[verus_verify]
 impl Hasher for FxHasher {
     #[inline]
@@ -197,6 +213,7 @@ impl Hasher for FxHasher {
     }
 
     #[inline]
+    #[verus_spec(result => ensures result == output_rot(self.state()))]
     fn finish(&self) -> u64 {
         // Since we used a multiplicative hash our top bits have the most
         // entropy (with the top bit having the most, decreasing as you go).
