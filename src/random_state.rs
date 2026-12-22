@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::FxHasher;
+use vstd::prelude::*;
 
 /// Type alias for a hashmap using the `fx` hash algorithm with [`FxRandomState`].
 pub type FxHashMapRand<K, V> = HashMap<K, V, FxRandomState>;
@@ -13,10 +14,21 @@ pub type FxHashSetRand<V> = HashSet<V, FxRandomState>;
 /// A particular instance `FxRandomState` will create the same instances of
 /// [`Hasher`], but the hashers created by two different `FxRandomState`
 /// instances are unlikely to produce the same result for the same values.
+#[verus_verify]
 #[derive(Clone)]
 pub struct FxRandomState {
     seed: usize,
 }
+
+verus! {
+
+impl FxRandomState {
+    pub closed spec fn seed_value(&self) -> usize {
+        self.seed
+    }
+}
+
+} // verus!
 
 impl FxRandomState {
     /// Constructs a new `FxRandomState` that is initialized with random seed.
@@ -43,9 +55,11 @@ impl FxRandomState {
     }
 }
 
+#[verus_verify]
 impl core::hash::BuildHasher for FxRandomState {
     type Hasher = FxHasher;
 
+    #[verus_spec(result => ensures result.state() == self.seed_value())]
     fn build_hasher(&self) -> Self::Hasher {
         FxHasher::with_seed(self.seed)
     }
