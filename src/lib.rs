@@ -185,6 +185,7 @@ impl Hasher for FxHasher {
     }
 
     #[inline]
+    #[verus_spec(ensures final(self).state() == fx_add_u64(old(self).state(), i))]
     fn write_u64(&mut self, i: u64) {
         self.add_to_hash(i as usize);
         #[cfg(target_pointer_width = "32")]
@@ -279,6 +280,19 @@ const FAST_WIDE_MUL: bool = cfg!(any(
     target_arch = "x86_64",
     all(target_family = "wasm", target_feature = "wide-arithmetic"),
 ));
+
+}
+
+verus! {
+
+/// Spec model of add_u64: one add on 64-bit, two adds on 32-bit.
+pub open spec fn fx_add_u64(state: usize, i: u64) -> usize {
+    if usize::MAX == 0xffffffffusize {
+        fx_add_to_hash(fx_add_to_hash(state, i as usize), (i >> 32) as usize)
+    } else {
+        fx_add_to_hash(state, i as usize)
+    }
+}
 
 }
 
