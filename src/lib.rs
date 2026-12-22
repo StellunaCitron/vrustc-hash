@@ -173,6 +173,7 @@ impl Hasher for FxHasher {
     }
 
     #[inline]
+    #[verus_spec(ensures final(self).state() == fx_add_to_hash(old(self).state(), i as usize))]
     fn write_u16(&mut self, i: u16) {
         self.add_to_hash(i as usize);
     }
