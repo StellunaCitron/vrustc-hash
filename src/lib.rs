@@ -134,16 +134,26 @@ impl FxHasher {
 
 verus! {
 
-/// Spec model of the 64-bit output of `finish`: `usize::rotate_left(26)` converted to `u64`.
-#[cfg(target_pointer_width = "64")]
+/// Spec model of the output of `finish`: rotate-left on 64-bit, or rotate-left xor x on 32-bit.
 pub open spec fn output_rot(x: usize) -> u64 {
-    (((x as u64) << 26) | ((x as u64) >> 38))
+    if usize::MAX == 0xffffffffusize {
+        ((((x as u32) << 15) | ((x as u32) >> 17)) ^ (x as u32)) as u64
+    } else {
+        (((x as u64) << 26) | ((x as u64) >> 38)) as u64
+    }
 }
 
-/// Spec model of the 32-bit output of `finish`: `(usize::rotate_left(15) ^ x)` converted to `u64`.
-#[cfg(target_pointer_width = "32")]
-pub open spec fn output_rot(x: usize) -> u64 {
-    ((((x as u32) << 15) | ((x as u32) >> 17)) ^ (x as u32)) as u64
+}
+
+verus! {
+
+/// Spec model of add_to_hash: (state + i) * K modulo usize::MAX + 1.
+pub open spec fn fx_add_to_hash(state: usize, i: usize) -> usize {
+    if usize::MAX == 0xffffffffusize {
+        ((((state + i) % (usize::MAX + 1)) * 0x93d765ddusize) % (usize::MAX + 1)) as usize
+    } else {
+        (((((state as u64) + (i as u64)) % ((usize::MAX as u64) + 1)) * 0xf1357aea2e62a9c5u64) % ((usize::MAX as u64) + 1)) as u64 as usize
+    }
 }
 
 }
@@ -189,6 +199,7 @@ impl Hasher for FxHasher {
     }
 
     #[inline]
+    #[verus_spec(ensures final(self).state() == fx_add_to_hash(old(self).state(), i))]
     fn write_usize(&mut self, i: usize) {
         self.add_to_hash(i);
     }
